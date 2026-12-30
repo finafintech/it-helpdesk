@@ -1,0 +1,49 @@
+name: it-helpdesk
+
+services:
+
+  api:
+    image: gio303/it-helpdesk-api:v1.0.0
+    environment:
+      DATABASE_URL: ${DOCKER_DATABASE_URL:-postgresql://finauser:ZmluYXVzZXJwYXNzd29yZA@host.docker.internal:5432/helpdesk}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      API_HEADER_KEY: ${API_HEADER_KEY:?Set API_HEADER_KEY in .env}
+      CORS_ORIGIN: ${DOCKER_CORS_ORIGIN:-http://localhost}
+      PORT: 3001
+      UPLOAD_DIR: /data/uploads
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      APP_URL: ${APP_URL:-http://localhost:1788}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - uploads:/data/uploads
+    ports:
+      - "127.0.0.1:3001:3001"
+    restart: unless-stopped
+
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://localhost:3001/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  web:
+    image: gio303/it-helpdesk-web:v1.0.0
+    environment:
+      NUXT_PUBLIC_API_BASE: ${DOCKER_PUBLIC_API_BASE:-/api/v1}
+      NUXT_API_PROXY_TARGET: http://api:3001
+      API_HEADER_KEY: ${API_HEADER_KEY:?Set API_HEADER_KEY in .env}
+    ports:
+      - "127.0.0.1:1788:1788"
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  uploads:
